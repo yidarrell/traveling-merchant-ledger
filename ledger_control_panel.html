@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ledger Control Panel</title>
+<style>
+  :root{
+    --bg:#0f0f13; --fg:#e8e6ea; --muted:#a9a6b2; --accent:#e3b261; --card:#17171d;
+    --pos:#20c070; --neg:#ff4d4d;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; background: var(--bg); color: var(--fg); font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial; }
+  .wrap{ max-width: 980px; margin: 0 auto; padding: 18px; display:grid; gap: 18px; }
+  h1{ font-size: 18px; margin: 0; color: var(--accent); letter-spacing: 0.06em; text-transform: uppercase; }
+  .row{ display:grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card{ background: var(--card); border:1px solid #ffffff10; border-radius:12px; padding:14px; }
+  label{ font-size:12px; color: var(--muted); display:block; margin-bottom:6px; letter-spacing:0.05em; text-transform: uppercase; }
+  input, select, textarea{ width:100%; background:#111118; border:1px solid #ffffff1a; color:var(--fg); border-radius:8px; padding:10px; outline:none; }
+  input[type="number"]{ appearance: textfield; }
+  button{ background: linear-gradient(180deg, #f0c679, #d9a646); color:#1a1207; border:0; border-radius:10px; padding:10px 12px; font-weight:700; cursor:pointer; }
+  .btn-row{ display:flex; gap:10px; margin-top:10px; }
+  .small{ font-size: 12px; color: var(--muted); }
+  .pill{ display:inline-block; font-size:12px; padding:4px 8px; border-radius:999px; background:#ffffff12; margin-left:8px; }
+  .ok{ color: var(--pos); } .bad{ color: var(--neg); }
+  .log{ height: 180px; overflow:auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background:#0b0b10; padding:10px; border-radius:8px; border:1px solid #ffffff10; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Traveling Merchant Ledger — Control Panel <span class="pill" id="status">disconnected</span></h1>
+
+  <div class="row">
+    <div class="card">
+      <label>Broadcast Channel Name</label>
+      <input id="channelName" placeholder="merchant-ledger" value="merchant-ledger" />
+      <div class="btn-row">
+        <button onclick="connect()">Connect</button>
+        <button onclick="disconnect()">Disconnect</button>
+      </div>
+      <p class="small">Open your overlay with <code>?channel=merchant-ledger</code> so they talk.</p>
+    </div>
+
+    <div class="card">
+      <label>Quick Update Stats</label>
+      <div class="row" style="grid-template-columns: repeat(4, 1fr); gap:10px;">
+        <div><label>Deals</label><input id="deals" type="number" min="0" step="1" placeholder="deals"></div>
+        <div><label>Purse</label><input id="purse" type="number" step="1" placeholder="purse"></div>
+        <div><label>Babalari</label><input id="babalari" type="number" min="0" step="1" placeholder="babalari"></div>
+        <div><label>Relics</label><input id="relics" type="number" min="0" step="1" placeholder="relics"></div>
+      </div>
+      <div class="btn-row">
+        <button onclick="sendUpdate()">Send Update</button>
+        <button onclick="clearInputs()">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>Add Trade Entry</label>
+    <div class="row">
+      <div>
+        <label>Item</label>
+        <input id="item" placeholder="Deagle Mag (1x)" />
+      </div>
+      <div>
+        <label>With Who</label>
+        <input id="withWho" placeholder="Street Buyer" />
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Amount (use negative for purchases)</label>
+        <input id="amount" type="number" placeholder="4000" />
+      </div>
+      <div>
+        <label>Note</label>
+        <input id="note" placeholder="Profit 2000" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button onclick="addTrade()">Add Trade</button>
+      <button onclick="fillExample()">Example</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label>Notices</label>
+    <div class="row">
+      <div><input id="notice" placeholder="Babalari +5 for fair trade" /></div>
+      <div><button onclick="addNotice()">Post Notice</button></div>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script>
+  let chan = null;
+  const statusEl = document.getElementById('status');
+  const logEl = document.getElementById('log');
+
+  function log(msg){
+    const time = new Date().toLocaleTimeString();
+    logEl.innerHTML = `[${time}] ${msg}<br>` + logEl.innerHTML;
+  }
+
+  function connect(){
+    const name = document.getElementById('channelName').value.trim() || 'merchant-ledger';
+    chan = new BroadcastChannel(name);
+    statusEl.textContent = 'connected: ' + name;
+    statusEl.className = 'pill ok';
+    log('Connected to channel "' + name + '"');
+  }
+  function disconnect(){
+    if(chan){ chan.close(); chan = null; }
+    statusEl.textContent = 'disconnected';
+    statusEl.className = 'pill bad';
+    log('Disconnected');
+  }
+
+  function sendUpdate(){
+    if(!chan){ log('Not connected'); return; }
+    const payload = {};
+    ['deals','purse','babalari','relics'].forEach(id=>{
+      const val = document.getElementById(id).value;
+      if(val !== '') payload[id] = Number(val);
+    });
+    chan.postMessage({ type:'ledger:update', payload });
+    log('Sent update ' + JSON.stringify(payload));
+  }
+  function clearInputs(){ ['deals','purse','babalari','relics'].forEach(id=>document.getElementById(id).value=''); }
+
+  function addTrade(){
+    if(!chan){ log('Not connected'); return; }
+    const item = document.getElementById('item').value || 'Unknown goods';
+    const withWho = document.getElementById('withWho').value || 'Anon';
+    const amount = Number(document.getElementById('amount').value || 0);
+    const note = document.getElementById('note').value || '';
+    const payload = { item, withWho, amount, note };
+    chan.postMessage({ type:'ledger:trade', payload });
+    log('Trade added ' + JSON.stringify(payload));
+  }
+  function fillExample(){
+    document.getElementById('item').value = 'Deagle Mag (1x)';
+    document.getElementById('withWho').value = 'Street Buyer';
+    document.getElementById('amount').value = 4000;
+    document.getElementById('note').value = 'Profit 2,000';
+  }
+
+  function addNotice(){
+    if(!chan){ log('Not connected'); return; }
+    const text = document.getElementById('notice').value || 'Notice';
+    chan.postMessage({ type:'ledger:notice', payload: text });
+    log('Notice posted "' + text + '"');
+  }
+</script>
+</body>
+</html>

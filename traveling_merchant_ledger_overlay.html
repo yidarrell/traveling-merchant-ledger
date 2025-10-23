@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Traveling Merchant Ledger</title>
+<style>
+  :root{
+    --wood-dark:#3b2a20;
+    --wood-mid:#5a3f2d;
+    --wood-light:#7a5941;
+    --parchment:#f3ecd8;
+    --ink:#2b2016;
+    --ink-soft:#2b2016cc;
+    --accent:#b08d57;
+    --green:#0a6a2a;
+    --red:#8a1b1b;
+    --glow: 0 0 18px rgba(255,228,170,0.18), 0 0 42px rgba(255,228,170,0.1);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: rgba(0,0,0,0);
+    color: var(--ink);
+    font-family: Georgia, 'Times New Roman', Times, serif;
+  }
+
+  /* Root overlay size (adjust in OBS freely) */
+  .overlay-root{
+    position: relative;
+    width: 860px;
+    height: 540px;
+    overflow: hidden;
+  }
+
+  /* Guild hall wood frame */
+  .wood{
+    position:absolute; inset:0;
+    background:
+      linear-gradient(90deg, var(--wood-mid), var(--wood-light) 25%, var(--wood-mid) 50%, var(--wood-light) 75%, var(--wood-mid)) fixed,
+      radial-gradient(120% 120% at 20% -10%, rgba(255,255,255,0.15), transparent 60%),
+      radial-gradient(120% 120% at 100% 100%, rgba(0,0,0,0.25), transparent 55%);
+    background-size: 160px 100%, 100% 100%, 100% 100%;
+    border: 12px solid #2a1b12;
+    border-radius: 16px;
+    box-shadow: inset 0 0 0 2px rgba(0,0,0,0.25), 0 18px 60px rgba(0,0,0,0.45);
+  }
+  .iron-bolts{
+    position:absolute; inset:10px;
+    border: 8px solid rgba(0,0,0,0.25);
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,0.05);
+    pointer-events:none;
+  }
+  .bolt{ position:absolute; width:14px; height:14px; background:#5c5c5c; border-radius:50%;
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.3), inset 0 -1px 2px rgba(0,0,0,0.5); }
+  .bolt.tl{ top:-7px; left:-7px; } .bolt.tr{ top:-7px; right:-7px; }
+  .bolt.bl{ bottom:-7px; left:-7px; } .bolt.br{ bottom:-7px; right:-7px; }
+
+  /* Candlelight ambiance */
+  .candle-glow{
+    position:absolute; inset:-10%;
+    background: radial-gradient(55% 55% at 15% 0%, rgba(255,230,180,0.09), transparent 60%),
+                radial-gradient(55% 55% at 85% 100%, rgba(255,230,180,0.07), transparent 60%);
+    animation: flicker 7s ease-in-out infinite;
+    pointer-events:none;
+    mix-blend-mode: screen;
+  }
+  @keyframes flicker{
+    0%,100%{ opacity:0.5; }
+    50%{ opacity:0.9; }
+  }
+
+  /* Parchment page */
+  .page{
+    position:absolute; left:24px; right:24px; top:24px; bottom:24px;
+    background:
+      radial-gradient(130% 90% at 5% 0%, rgba(255,255,255,0.8), rgba(255,255,255,0) 60%),
+      radial-gradient(120% 100% at 100% 100%, rgba(0,0,0,0.08), transparent 40%),
+      repeating-linear-gradient(90deg, rgba(0,0,0,0.02) 0 2px, rgba(255,255,255,0.02) 2px 4px),
+      linear-gradient(180deg, #f7f0de, #efe6cd 50%, #e8dec3 100%);
+    border-radius: 12px;
+    box-shadow:
+      inset 0 0 0 2px rgba(0,0,0,0.1),
+      inset 0 0 22px rgba(0,0,0,0.12),
+      0 6px 18px rgba(0,0,0,0.35);
+    padding: 16px 18px;
+  }
+
+  /* Header / crest */
+  .header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed rgba(0,0,0,0.25);
+  }
+  .title{
+    display:flex; align-items:center; gap:10px;
+    font-size: 22px; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .seal{
+    width: 28px; height: 28px; border-radius:50%;
+    background: radial-gradient(circle at 40% 35%, #ffe7b8, #d6a85a 65%, #8b6a32);
+    box-shadow: inset 0 0 2px rgba(0,0,0,0.5), var(--glow);
+    border: 1px solid rgba(0,0,0,0.2);
+  }
+  .subtitle{ font-size: 12px; opacity:0.75; }
+
+  /* Stats strip */
+  .stats{
+    display:grid; grid-template-columns: repeat(4, 1fr);
+    gap: 10px; margin-top: 12px;
+  }
+  .stat{
+    background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.15));
+    border: 1px solid rgba(0,0,0,0.18);
+    border-radius: 10px;
+    padding: 10px 12px;
+    box-shadow: inset 0 0 10px rgba(0,0,0,0.06);
+    position: relative;
+    min-height: 74px;
+  }
+  .label{
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink-soft);
+  }
+  .value{
+    margin-top: 6px;
+    font-size: 28px; font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .delta{
+    position:absolute; right:10px; bottom:8px; font-size: 12px;
+    padding: 1px 8px; border-radius: 999px; background: rgba(0,0,0,0.08);
+    opacity:0; transform: translateY(6px);
+    transition: all .35s ease;
+  }
+  .delta.neg{ color: var(--red); }
+  .delta.pos{ color: var(--green); }
+
+  /* Ledger body */
+  .body{
+    display:grid; grid-template-columns: 1.2fr 1fr;
+    gap: 14px; margin-top: 14px; height: calc(100% - 140px);
+  }
+
+  /* Recent trades parchment column */
+  .trades{
+    background: linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.2));
+    border: 1px solid rgba(0,0,0,0.15);
+    border-radius: 10px;
+    padding: 10px 12px;
+    overflow: hidden;
+    position: relative;
+  }
+  .trades h3{
+    margin: 0 0 8px 0; font-size: 14px; text-transform: uppercase; letter-spacing:0.08em;
+    color: var(--ink-soft);
+  }
+  .list{
+    position:absolute; left:12px; right:12px; top:40px; bottom:10px;
+    overflow: hidden;
+  }
+  .entry{
+    display:grid; grid-template-columns: 70px 1fr auto; gap: 10px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    background: rgba(0,0,0,0.04);
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 8px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);
+    animation: slideIn .35s ease;
+  }
+  .entry .time{ font-size: 12px; opacity: 0.8; }
+  .entry .desc{ font-size: 14px; }
+  .entry .amt{ font-size: 14px; font-weight: 700; }
+  .entry .amt.pos{ color: var(--green); }
+  .entry .amt.neg{ color: var(--red); }
+
+  @keyframes slideIn{
+    from{ transform: translateY(8px); opacity: 0; }
+    to{ transform: translateY(0); opacity: 1; }
+  }
+
+  /* Notes / announcements */
+  .notes{
+    background: linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.2));
+    border: 1px solid rgba(0,0,0,0.15);
+    border-radius: 10px;
+    padding: 10px 12px;
+    position: relative;
+  }
+  .notes h3{
+    margin: 0 0 8px 0; font-size: 14px; text-transform: uppercase; letter-spacing:0.08em;
+    color: var(--ink-soft);
+  }
+  .note-scroll{
+    position:absolute; left:12px; right:12px; top:40px; bottom:10px;
+    overflow: hidden;
+  }
+  .note{
+    font-size: 14px; line-height: 1.4;
+    background: rgba(255,255,255,0.55);
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+
+  /* Candle icon */
+  .candle{
+    position:absolute; right: 16px; top: -10px;
+    width: 20px; height: 28px;
+    background:
+      radial-gradient(circle at 50% 20%, #fff8, transparent 60%),
+      linear-gradient(180deg, #ffd07a, #ffad33);
+    border-radius: 4px 4px 10px 10px;
+    box-shadow: var(--glow);
+    animation: candle 2.8s ease-in-out infinite;
+  }
+  .candle:after{
+    content:"";
+    position:absolute; left: 9px; top: -10px; width: 4px; height: 10px;
+    background: linear-gradient(180deg, #fff7cc, rgba(255,255,255,0));
+    filter: blur(1px);
+    border-radius: 50%;
+    animation: flame 1.8s ease-in-out infinite;
+  }
+  @keyframes candle{ 50%{ transform: translateY(-1px); } }
+  @keyframes flame{ 50%{ transform: translateX(1px); } }
+
+  /* Demo controls (only show with ?demo=1) */
+  .controls{ position:absolute; top:8px; right:8px; display:none; gap:6px; z-index:9; }
+  .controls button{ background:#2b2016; color:#f3ecd8; border:1px solid #0005; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .controls.show{ display:flex; }
+</style>
+</head>
+<body>
+<div class="overlay-root" id="overlay">
+  <div class="wood">
+    <div class="iron-bolts">
+      <div class="bolt tl"></div><div class="bolt tr"></div>
+      <div class="bolt bl"></div><div class="bolt br"></div>
+    </div>
+    <div class="candle-glow"></div>
+  </div>
+
+  <div class="page">
+    <div class="header">
+      <div class="title">
+        <div class="seal" aria-hidden="true"></div>
+        <div>
+          <div>The Traveling Merchant Ledger</div>
+          <div class="subtitle">Guild Hall Record — Trades of Dante Rivers</div>
+        </div>
+      </div>
+      <div class="subtitle">⟐ Keep your word. Keep the road.</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat" id="stat-deals">
+        <div class="label">Deals</div>
+        <div class="value" id="dealsValue">0</div>
+        <div class="delta" id="dealsDelta">+0</div>
+      </div>
+      <div class="stat" id="stat-purse">
+        <div class="label">Purse</div>
+        <div class="value" id="purseValue">100,000</div>
+        <div class="delta" id="purseDelta">+0</div>
+      </div>
+      <div class="stat" id="stat-babalari">
+        <div class="label">Babalari</div>
+        <div class="value" id="babalariValue">0</div>
+        <div class="delta" id="babalariDelta">+0</div>
+      </div>
+      <div class="stat" id="stat-relics">
+        <div class="label">Relics</div>
+        <div class="value" id="relicsValue">0</div>
+        <div class="delta" id="relicsDelta">+0</div>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="trades">
+        <h3>Recent Trades <span class="candle" aria-hidden="true"></span></h3>
+        <div class="list" id="tradeList"></div>
+      </div>
+      <div class="notes">
+        <h3>Guild Notices</h3>
+        <div class="note-scroll" id="noteList">
+          <div class="note">Press the flesh, weigh the word, seal the deal.</div>
+          <div class="note">Babalari rises with fair trades and bold risks.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="controls" id="controls">
+    <button onclick="demoTrade(12500)">+ Trade +12,500</button>
+    <button onclick="demoTrade(-3500)">+ Trade -3,500</button>
+    <button onclick="demoBabalari(5)">+ Babalari</button>
+    <button onclick="demoRelic(1)">+ Relic</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const fmt = new Intl.NumberFormat('en-US');
+  const el = {
+    deals: document.getElementById('dealsValue'),
+    purse: document.getElementById('purseValue'),
+    babalari: document.getElementById('babalariValue'),
+    relics: document.getElementById('relicsValue'),
+    dDeals: document.getElementById('dealsDelta'),
+    dPurse: document.getElementById('purseDelta'),
+    dBabalari: document.getElementById('babalariDelta'),
+    dRelics: document.getElementById('relicsDelta'),
+    tradeList: document.getElementById('tradeList'),
+    noteList: document.getElementById('noteList'),
+  };
+
+  // State
+  let state = {
+    deals: 0,
+    purse: 100000,
+    babalari: 0,
+    relics: 0
+  };
+
+  // Helpers
+  function pulse(node){
+    node.classList.remove('pulse');
+    void node.offsetWidth;
+    node.classList.add('pulse');
+  }
+  function showDelta(node, val){
+    const isNeg = val < 0;
+    node.textContent = (isNeg ? "" : "+") + (typeof val === 'number' ? fmt.format(val) : val);
+    node.classList.toggle('neg', isNeg);
+    node.classList.toggle('pos', !isNeg);
+    node.style.opacity = '1';
+    node.style.transform = 'translateY(0)';
+    setTimeout(()=>{
+      node.style.opacity = '0';
+      node.style.transform = 'translateY(6px)';
+    }, 1400);
+  }
+  function setValue(key, value, delta=null){
+    state[key] = value;
+    const target = el[key];
+    target.textContent = key === 'purse' ? fmt.format(value) : String(value);
+    if(delta !== null){
+      const d = key === 'deals' ? el.dDeals :
+                key === 'purse' ? el.dPurse :
+                key === 'babalari' ? el.dBabalari :
+                el.dRelics;
+      showDelta(d, delta);
+    }
+  }
+
+  // Public API
+  window.ledgerInit = function({purse, deals, babalari, relics} = {}){
+    if(typeof purse === 'number') setValue('purse', purse);
+    if(typeof deals === 'number') setValue('deals', deals);
+    if(typeof babalari === 'number') setValue('babalari', babalari);
+    if(typeof relics === 'number') setValue('relics', relics);
+  };
+
+  window.updateStats = function({deals, purse, babalari, relics} = {}){
+    if(typeof deals === 'number'){ setValue('deals', deals, deals - state.deals); }
+    if(typeof purse === 'number'){ setValue('purse', purse, purse - state.purse); }
+    if(typeof babalari === 'number'){ setValue('babalari', babalari, babalari - state.babalari); }
+    if(typeof relics === 'number'){ setValue('relics', relics, relics - state.relics); }
+  };
+
+  // Append a trade entry & update numbers
+  window.addTrade = function({item="Unknown goods", withWho="Anon", amount=0, note=""} = {}){
+    const time = new Date();
+    const hh = String(time.getHours()).padStart(2,'0');
+    const mm = String(time.getMinutes()).padStart(2,'0');
+    const entry = document.createElement('div');
+    entry.className = 'entry';
+    entry.innerHTML = `
+      <div class="time">${hh}:${mm}</div>
+      <div class="desc"><strong>${item}</strong> with <em>${withWho}</em>${note ? " — "+note : ""}</div>
+      <div class="amt ${amount>=0?"pos":"neg"}">${amount>=0?"+":"-"}${fmt.format(Math.abs(amount))}</div>
+    `;
+    el.tradeList.prepend(entry);
+
+    // keep last ~8 entries
+    const max = 8;
+    while(el.tradeList.children.length > max){
+      el.tradeList.removeChild(el.tradeList.lastElementChild);
+    }
+
+    // Update counters
+    setValue('deals', state.deals + 1, +1);
+    setValue('purse', state.purse + amount, amount);
+  };
+
+  // Notes
+  window.addNotice = function(text){
+    const n = document.createElement('div');
+    n.className = 'note';
+    n.textContent = text;
+    el.noteList.prepend(n);
+    while(el.noteList.children.length > 6){
+      el.noteList.removeChild(el.noteList.lastElementChild);
+    }
+  };
+
+  // Demo mode
+  function q(name){ return new URLSearchParams(location.search).get(name); }
+  if(q('demo') === '1'){
+    document.getElementById('controls').classList.add('show');
+  }
+
+  // Demo helpers
+  window.demoTrade = function(amount){
+    const items = ["Spiced Rum Crate","Old World Coin","Silk Bundle","Custom Ring","Caravan Supply","Desert Map","Amber Hookah"];
+    const who = ["Babylon Envoy","Docks Broker","Vespucci Local","Sandy Drifter","Dice Gang Vet","Nomad"];
+    const item = items[Math.floor(Math.random()*items.length)];
+    const withWho = who[Math.floor(Math.random()*who.length)];
+    const note = Math.random() < 0.35 ? "rolled the bones" : "";
+    window.addTrade({item, withWho, amount, note});
+  };
+  window.demoBabalari = function(n){
+    setValue('babalari', state.babalari + n, n);
+    addNotice(`Babalari favor +${n}. The road whispers your name.`);
+  };
+  window.demoRelic = function(n){
+    setValue('relics', state.relics + n, n);
+    addNotice(`Relic acquired. Marked with the guild seal.`);
+  };
+
+  // postMessage support
+  window.addEventListener('message', (ev)=>{
+    try{
+      const data = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if(!data) return;
+      if(data.type === 'ledger:init'){ ledgerInit(data.payload || {}); }
+      if(data.type === 'ledger:update'){ updateStats(data.payload || {}); }
+      if(data.type === 'ledger:trade'){ addTrade(data.payload || {}); }
+      if(data.type === 'ledger:notice'){ addNotice(data.payload || {}); }
+    }catch(e){ /* ignore */ }
+  });
+
+  // Init defaults
+  ledgerInit({ purse: 100000, deals: 0, babalari: 0, relics: 0 });
+})();
+</script>
+</body>
+</html>
